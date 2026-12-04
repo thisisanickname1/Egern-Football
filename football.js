@@ -641,33 +641,33 @@ function nextWidget(root,k,m,local,my,f,logos,note,opts,both){
   const d=dualTimes(m,my);
 
   const venueBlock=d.venueKnown?[
-   tx(d.venueDate,small?8:10,M,'semibold'),
-   tx(d.venueTime,small?11:14,W,'semibold',{
+   tx(d.venueDate,small?8:8,M,'semibold'),
+   tx(d.venueTime,small?11:14,small?W:M,small?'semibold':'medium',{
     textAlign:'center'
    }),
-   tx('VENUE TIME',small?7:8,M)
+   tx('VENUE TIME',small?7:7,M)
   ]:m.tbd?[
-   tx('TBD',small?11:14,W,'semibold',{
+   tx('TBD',small?11:14,small?W:M,small?'semibold':'medium',{
     textAlign:'center'
    }),
-   tx('VENUE TIME',small?7:8,M)
+   tx('VENUE TIME',small?7:7,M)
   ]:[
    // Venue zone unknown: say so. Never show a UTC clock as local time.
    tx('Unavailable',small?10:12,W,'semibold',{
     textAlign:'center'
    }),
-   tx('VENUE TIME',small?7:8,M)
+   tx('VENUE TIME',small?7:7,M)
   ];
 
   return col([
-   tx(d.myDate,small?8:11,M,'semibold'),
-   tx(d.myTime,small?15:22,W,'bold',{
+   tx(d.myDate,small?8:9,M,'semibold'),
+   tx(d.myTime,small?15:30,W,'bold',{
     textAlign:'center'
    }),
-   tx('MY TIME',small?7:8,M),
+   tx('MY TIME',small?7:7,M),
    ...venueBlock,
    ...(!small&&countdown?[countdown]:[])
-  ],small?1:2,{
+  ],1,{
    width:small?64:112
   });
  })():col([
