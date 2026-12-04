@@ -1,6 +1,6 @@
-// Egern Generic script | Football Calendar v4 (ESPN)
+// Egern Generic script | Football Calendar v4.1 (ESPN)
 // Widget env: TEAM=PSG/FCB/ESP/FRA/ALL; MODE=NEXT/CALENDAR;
-// TIME=MY/LOCAL; MY_TZ=DEVICE or IANA timezone (e.g. Asia/Shanghai);
+// TIME=MY/LOCAL/BOTH (BOTH = NEXT only, my time + venue time); MY_TZ=DEVICE or IANA timezone (e.g. Asia/Shanghai);
 // MONTH=0 (current), 1 (next), or YYYY-MM. ESPN only.
 
 const TEAMS={PSG:{fm:9847,espn:160,name:'PSG',color:'#6EACFF',slug:'paris-saint-germain'},FCB:{fm:8634,espn:83,name:'FC Barcelona',color:'#F57B9F',slug:'barcelona'},ESP:{fm:6720,espn:164,name:'Spain',color:'#F2BF57',slug:'spain'},FRA:{fm:6723,espn:478,name:'France',color:'#A5A2FF',slug:'france'}};
@@ -490,6 +490,29 @@ function zoneLabel(local,my){
  my==='Asia/Shanghai'?'BEIJING':my;
 }
 
+const MONTH_ABBR=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const dateStr=p=>`${MONTH_ABBR[p.m-1]} ${pad(p.d)}`;
+
+// BOTH (NEXT only): my time + venue time, from the same epoch.
+// Both dates are computed separately with parts(), so Intl applies each
+// zone's DST rules and a cross-day kickoff shows two different dates.
+// Venue time is only computed when m.zone is a valid IANA zone: never
+// fall back to UTC here (mparts with local=true would), so an unknown
+// venue zone stays explicitly unavailable instead of looking local.
+function dualTimes(m,my){
+ const mp=parts(m.time,my),
+ venueKnown=!!(m.zone&&validZone(m.zone)),
+ vp=venueKnown?parts(m.time,m.zone):null;
+
+ return {
+  myDate:dateStr(mp),
+  myTime:m.tbd?'TBD':clock(mp),
+  venueDate:vp?dateStr(vp):null,
+  venueTime:m.tbd?'TBD':vp?clock(vp):null,
+  venueKnown
+ };
+}
+
 function top(k,right){
  return row([
   tx(keyLabel(k),12,TEAMS[k]?.color||W,'bold'),
@@ -512,7 +535,7 @@ function statusNote(results){
 
 // NEXT MATCH
 
-function nextWidget(root,k,m,local,my,f,logos,note,opts){
+function nextWidget(root,k,m,local,my,f,logos,note,opts,both){
 
  const small=f==='systemSmall',
  compact=f.startsWith('accessory');
@@ -541,6 +564,44 @@ function nextWidget(root,k,m,local,my,f,logos,note,opts){
  ][p.m-1]} ${pad(p.d)}`;
 
  if(compact){
+  if(both){
+   const d=dualTimes(m,my);
+
+   // Lock Screen circular / inline are too small for two zones: keep
+   // the primary (my) time only, as in MY mode. Rectangular fits both.
+   if(f==='accessoryCircular'||f==='accessoryInline'){
+    return {
+     ...root,
+     padding:2,
+     children:[
+      tx(
+       `${abbr(m.home)} v ${abbr(m.away)} · ${date} ${time}`,
+       12,W,'semibold',{maxLines:2}
+      )
+     ]
+    };
+   }
+
+   const venueLabel=d.venueKnown
+    ?`${d.venueDate} ${d.venueTime} VENUE`
+    :m.tbd?'TBD VENUE':'VENUE N/A';
+
+   return {
+    ...root,
+    padding:2,
+    children:[
+     tx(
+      `${abbr(m.home)} v ${abbr(m.away)}`,
+      12,W,'semibold',{maxLines:1}
+     ),
+     tx(
+      `${d.myDate} ${d.myTime} MY · ${venueLabel}`,
+      11,M,'semibold',{maxLines:1}
+     )
+    ]
+   };
+  }
+
   return {
    ...root,
    padding:2,
@@ -576,7 +637,40 @@ function nextWidget(root,k,m,local,my,f,logos,note,opts){
   textAlign:'center'
  }:null;
 
- const center=col([
+ const center=both?(()=>{
+  const d=dualTimes(m,my);
+
+  const venueBlock=d.venueKnown?[
+   tx(d.venueDate,small?8:10,M,'semibold'),
+   tx(d.venueTime,small?11:14,W,'semibold',{
+    textAlign:'center'
+   }),
+   tx('VENUE TIME',small?7:8,M)
+  ]:m.tbd?[
+   tx('TBD',small?11:14,W,'semibold',{
+    textAlign:'center'
+   }),
+   tx('VENUE TIME',small?7:8,M)
+  ]:[
+   // Venue zone unknown: say so. Never show a UTC clock as local time.
+   tx('Unavailable',small?10:12,W,'semibold',{
+    textAlign:'center'
+   }),
+   tx('VENUE TIME',small?7:8,M)
+  ];
+
+  return col([
+   tx(d.myDate,small?8:11,M,'semibold'),
+   tx(d.myTime,small?15:22,W,'bold',{
+    textAlign:'center'
+   }),
+   tx('MY TIME',small?7:8,M),
+   ...venueBlock,
+   ...(!small&&countdown?[countdown]:[])
+  ],small?1:2,{
+   width:small?64:112
+  });
+ })():col([
   tx(date,small?9:11,M,'semibold'),
   tx(time,small?15:25,W,'bold',{
    textAlign:'center'
@@ -593,7 +687,7 @@ function nextWidget(root,k,m,local,my,f,logos,note,opts){
  ],small?1:4);
 
  const footer=row([
-  tx(zoneLabel(local,my).replace('*',''),8,M,'medium'),
+  tx(both?'MY + VENUE':zoneLabel(local,my).replace('*',''),8,M,'medium'),
   sp(),
   ...(note!=='ESPN'
    ?[tx(note,8,M)]
@@ -945,11 +1039,15 @@ export default async function(ctx){
  if(!TEAMS[k]&&k!=='ALL')
   k=cal?'ALL':'FCB';
 
- const local=String(
+ const timeMode=String(
   (cal?e.CALENDAR_TIME:e.NEXT_TIME)||
   e.TIME||
   'MY'
- ).toUpperCase()==='LOCAL';
+ ).toUpperCase(),
+ // BOTH is a NEXT-only mode; the calendar never uses it, so it stays
+ // on its own MY/LOCAL setting and is untouched by this change.
+ both=!cal&&timeMode==='BOTH',
+ local=timeMode==='LOCAL';
 
  let my=String(e.MY_TZ||'DEVICE');
 
@@ -1050,7 +1148,7 @@ export default async function(ctx){
 
  }
 
- const m=local&&next
+ const m=(local||both)&&next
   ?await ensureZone(ctx,next,now)
   :next;
 
@@ -1063,7 +1161,7 @@ export default async function(ctx){
 
  return themed(
   nextWidget(
-   root,k,m,local,my,f,logos,note,opts
+   root,k,m,local,my,f,logos,note,opts,both
   ),
   theme
  );

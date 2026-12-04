@@ -2,7 +2,7 @@
 
 Egern 足球赛程模块：下一场与月历小组件，覆盖 PSG、FC Barcelona、西班牙、法国四支球队。
 
-数据源为 ESPN 公开接口（`site.api.espn.com`），未更换数据源，不显示比分。安装模块后无需手动创建 JS 脚本，脚本会随模块一起安装。
+数据源为 ESPN 公开接口（`site.api.espn.com`），未更换数据源，不显示比分。安装模块后无需手动创建 JS 脚本，脚本会随模块一起安装。下一场小组件支持双时区显示（`NEXT_TIME` 设为 `BOTH` 时同时显示我的时间和比赛举办地时间）。
 
 ## 安装
 
@@ -40,7 +40,7 @@ Egern 足球赛程模块：下一场与月历小组件，覆盖 PSG、FC Barcelo
 | --- | --- | --- | --- |
 | `NEXT_TEAM` | `FCB` | `FCB` / `PSG` / `ESP` / `FRA` / `ALL` | 下一场 · 球队 |
 | `CALENDAR_TEAM` | `ALL` | `ALL` / `FCB` / `PSG` / `ESP` / `FRA` | 月历 · 球队 |
-| `NEXT_TIME` | `MY` | `MY` / `LOCAL` | 下一场 · 时间：`MY` = 我的时间，`LOCAL` = 比赛举办地时间 |
+| `NEXT_TIME` | `MY` | `MY` / `LOCAL` / `BOTH` | 下一场 · 时间：`MY` = 我的时间，`LOCAL` = 比赛举办地时间，`BOTH` = 同时显示两种时间（仅下一场） |
 | `CALENDAR_TIME` | `MY` | `MY` / `LOCAL` | 月历 · 时间，同上 |
 | `MY_TZ` | `DEVICE` | `DEVICE` / `Asia/Shanghai` / `Europe/Madrid` / `Europe/Paris` / `UTC` | 我的时间 · 时区，`DEVICE` = 跟随设备 |
 | `THEME` | `AUTO` | `AUTO` / `LIGHT` / `DARK` | 外观 |
@@ -51,6 +51,17 @@ Egern 足球赛程模块：下一场与月历小组件，覆盖 PSG、FC Barcelo
 注意：按 Egern 官方文档，`env_schema` 里的 `default_value` 只是界面上的占位提示，不填时不会写入 Env；脚本本身已有同样的默认值（下一场默认 FCB、月历默认 ALL、时间默认我的时间），所以不改参数也能直接用。
 
 `LOCAL` 时间依赖比赛场馆时区：脚本先用 ESPN 返回的场馆信息推断时区，推断不到时在小组件上标注 `UTC`；未知场馆时间的比赛在月历底部会提示 `* Unknown venue = UTC`。
+
+## 双时区显示（BOTH，仅下一场）
+
+把 `NEXT_TIME` 设为 `BOTH`，下一场小组件会同时显示两个时间，月历不受影响（`CALENDAR_TIME` 只有 `MY` / `LOCAL`，没有 `BOTH`）。
+
+- 我的时间在上，字号大（中号 22、小号 15），带日期并标注 `MY TIME`；比赛举办地时间在下，字号小（中号 14、小号 11），带日期并标注 `VENUE TIME`；底部标注 `MY + VENUE`。
+- 两个日期分别显示，所以跨日开球不会混淆，例如马德里 12 月 6 日 19:00 开球，北京时间是 12 月 7 日 02:00，两边各显示各的日期。
+- 夏令时由系统时区库按比赛日期自动处理，同一个 18:00 UTC 开球，马德里冬天是 19:00（CET），夏天是 20:00（CEST）。
+- 比赛举办地时区沿用原来的推断方式（ESPN 场馆信息，查不到时再调 ESPN 比赛详情补查）；如果最终还是拿不到，就明确显示 `Unavailable`，不会把 UTC 当地时间显示出来。
+- 开球时间待定时，两边都显示 `TBD`，不显示任何时钟时间。
+- 尺寸兼容：中号和小号都能完整显示双时区；锁屏长方形显示两行（对阵一行、两个时间一行），锁屏圆形和单行尺寸太小，只显示我的时间。
 
 ## 文件说明
 

@@ -26,7 +26,8 @@ env_schema:
     options:
     - MY
     - LOCAL
-    description: MY = 我的时间；LOCAL = 比赛举办地时间。
+    - BOTH
+    description: MY = 我的时间；LOCAL = 比赛举办地时间；BOTH = 同时显示两种时间（仅下一场）。
   CALENDAR_TIME:
     name: 月历 · 时间
     default_value: MY
