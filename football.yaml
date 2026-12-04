@@ -1,0 +1,106 @@
+name: Football Calendar
+description: ESPN 足球赛程：下一场与月历。无代理或重写规则。
+icon: calendar
+env_schema:
+  NEXT_TEAM:
+    name: 下一场 · 球队
+    default_value: FCB
+    options:
+    - FCB
+    - PSG
+    - ESP
+    - FRA
+    - ALL
+  CALENDAR_TEAM:
+    name: 月历 · 球队
+    default_value: ALL
+    options:
+    - ALL
+    - FCB
+    - PSG
+    - ESP
+    - FRA
+  NEXT_TIME:
+    name: 下一场 · 时间
+    default_value: MY
+    options:
+    - MY
+    - LOCAL
+    description: MY = 我的时间；LOCAL = 比赛举办地时间。
+  CALENDAR_TIME:
+    name: 月历 · 时间
+    default_value: MY
+    options:
+    - MY
+    - LOCAL
+    description: MY = 我的时间；LOCAL = 比赛举办地时间。
+  MY_TZ:
+    name: 我的时间 · 时区
+    default_value: DEVICE
+    options:
+    - DEVICE
+    - Asia/Shanghai
+    - Europe/Madrid
+    - Europe/Paris
+    - UTC
+  THEME:
+    name: 外观
+    default_value: AUTO
+    options:
+    - AUTO
+    - LIGHT
+    - DARK
+  TEAM_NAME:
+    name: 队名
+    default_value: FULL
+    options:
+    - FULL
+    - SHORT
+  MONTH:
+    name: 月历 · 月份
+    default_value: '0'
+    options:
+    - '0'
+    - '1'
+    description: 0 = 本月；1 = 下月。
+  COUNTDOWN:
+    name: 倒计时
+    default_value: 'true'
+    options:
+    - 'true'
+    - 'false'
+scriptings:
+- generic:
+    name: football
+    script_url: https://raw.githubusercontent.com/thisisanickname1/Egern-Football/main/football.js
+    timeout: 30
+    update_interval: 86400
+widgets:
+- name: Football · Next Match
+  script_name: football
+  env:
+    MODE: NEXT
+- name: Football · Calendar
+  script_name: football
+  env:
+    MODE: CALENDAR
+- name: Football · FCB · Next
+  script_name: football
+  env:
+    MODE: NEXT
+    FIXED_TEAM: FCB
+- name: Football · PSG · Next
+  script_name: football
+  env:
+    MODE: NEXT
+    FIXED_TEAM: PSG
+- name: Football · ESP · Next
+  script_name: football
+  env:
+    MODE: NEXT
+    FIXED_TEAM: ESP
+- name: Football · FRA · Next
+  script_name: football
+  env:
+    MODE: NEXT
+    FIXED_TEAM: FRA
