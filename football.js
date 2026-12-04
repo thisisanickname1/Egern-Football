@@ -290,31 +290,194 @@ const COUNTRY={
  jpn:'Asia/Tokyo'
 };
 
+// Stadium-name fragments -> IANA zone. Matched against the normalised
+// stadium + city string, so a venue given as only {name:'Estadio de
+// Mestalla'} still resolves. Deliberately no team names here.
+const STADIUM_ZONES={
+ // Spain
+ mestalla:'Europe/Madrid',
+ sanmames:'Europe/Madrid',
+ sanchezpizjuan:'Europe/Madrid',
+ benitovillamarin:'Europe/Madrid',
+ metropolitano:'Europe/Madrid',
+ wanda:'Europe/Madrid',
+ lacartuja:'Europe/Madrid',
+ riazor:'Europe/Madrid',
+ balaidos:'Europe/Madrid',
+ elmolinon:'Europe/Madrid',
+ montilivi:'Europe/Madrid',
+ anoeta:'Europe/Madrid',
+ realearena:'Europe/Madrid',
+ elsadar:'Europe/Madrid',
+ martinezvalero:'Europe/Madrid',
+ loscarmenes:'Europe/Madrid',
+ sonmoix:'Europe/Madrid',
+ zorrilla:'Europe/Madrid',
+ butarque:'Europe/Madrid',
+ coliseum:'Europe/Madrid',
+ vallecas:'Europe/Madrid',
+ cornella:'Europe/Madrid',
+ campnou:'Europe/Madrid',
+ montjuic:'Europe/Madrid',
+ bernabeu:'Europe/Madrid',
+ // France
+ parcdesprinces:'Europe/Paris',
+ stadefrance:'Europe/Paris',
+ velodrome:'Europe/Paris',
+ groupama:'Europe/Paris',
+ pierremauroy:'Europe/Paris',
+ allianzriviera:'Europe/Paris',
+ matmutatlantique:'Europe/Paris',
+ beaujoire:'Europe/Paris',
+ geoffroyguichard:'Europe/Paris',
+ mosson:'Europe/Paris',
+ abbedechamps:'Europe/Paris',
+ roazhonpark:'Europe/Paris',
+ // England
+ wembley:'Europe/London',
+ emirates:'Europe/London',
+ stamfordbridge:'Europe/London',
+ etihad:'Europe/London',
+ anfield:'Europe/London',
+ oldtrafford:'Europe/London',
+ tottenhamhotspur:'Europe/London',
+ villapark:'Europe/London',
+ stjamespark:'Europe/London',
+ londonstadium:'Europe/London',
+ // Germany / Italy / Netherlands / Belgium
+ allianzarena:'Europe/Berlin',
+ signalidunapark:'Europe/Berlin',
+ westfalenstadion:'Europe/Berlin',
+ sansiro:'Europe/Rome',
+ giuseppemeazza:'Europe/Rome',
+ stadioolimpico:'Europe/Rome',
+ allianzstadium:'Europe/Rome',
+ sanpaolo:'Europe/Rome',
+ maradona:'Europe/Rome',
+ johancruijffarena:'Europe/Amsterdam',
+ kuip:'Europe/Amsterdam',
+ philipsstadion:'Europe/Amsterdam',
+ constantvandenstock:'Europe/Brussels',
+ janbreydel:'Europe/Brussels'
+};
+
+// Known host cities -> IANA zone, used when only a city is given.
+const CITY_ZONES={
+ valencia:'Europe/Madrid',
+ madrid:'Europe/Madrid',
+ barcelona:'Europe/Madrid',
+ sevilla:'Europe/Madrid',
+ seville:'Europe/Madrid',
+ bilbao:'Europe/Madrid',
+ vigo:'Europe/Madrid',
+ gijon:'Europe/Madrid',
+ girona:'Europe/Madrid',
+ getafe:'Europe/Madrid',
+ leganes:'Europe/Madrid',
+ pamplona:'Europe/Madrid',
+ valladolid:'Europe/Madrid',
+ elche:'Europe/Madrid',
+ almeria:'Europe/Madrid',
+ granada:'Europe/Madrid',
+ mallorca:'Europe/Madrid',
+ palma:'Europe/Madrid',
+ santander:'Europe/Madrid',
+ sansebastian:'Europe/Madrid',
+ donostia:'Europe/Madrid',
+ cadiz:'Europe/Madrid',
+ malaga:'Europe/Madrid',
+ murcia:'Europe/Madrid',
+ zaragoza:'Europe/Madrid',
+ cordoba:'Europe/Madrid',
+ burgos:'Europe/Madrid',
+ oviedo:'Europe/Madrid',
+ coruna:'Europe/Madrid',
+ lacoruna:'Europe/Madrid',
+ paris:'Europe/Paris',
+ marseille:'Europe/Paris',
+ lyon:'Europe/Paris',
+ lille:'Europe/Paris',
+ nice:'Europe/Paris',
+ lens:'Europe/Paris',
+ nantes:'Europe/Paris',
+ bordeaux:'Europe/Paris',
+ toulouse:'Europe/Paris',
+ saintdenis:'Europe/Paris',
+ rennes:'Europe/Paris',
+ strasbourg:'Europe/Paris',
+ montpellier:'Europe/Paris',
+ london:'Europe/London',
+ manchester:'Europe/London',
+ liverpool:'Europe/London',
+ birmingham:'Europe/London',
+ newcastle:'Europe/London',
+ leeds:'Europe/London',
+ lisbon:'Europe/Lisbon',
+ lisboa:'Europe/Lisbon',
+ porto:'Europe/Lisbon',
+ berlin:'Europe/Berlin',
+ munich:'Europe/Berlin',
+ munchen:'Europe/Berlin',
+ dortmund:'Europe/Berlin',
+ hamburg:'Europe/Berlin',
+ rome:'Europe/Rome',
+ roma:'Europe/Rome',
+ milan:'Europe/Rome',
+ milano:'Europe/Rome',
+ turin:'Europe/Rome',
+ torino:'Europe/Rome',
+ naples:'Europe/Rome',
+ napoli:'Europe/Rome',
+ amsterdam:'Europe/Amsterdam',
+ rotterdam:'Europe/Amsterdam',
+ eindhoven:'Europe/Amsterdam',
+ brussels:'Europe/Brussels',
+ bruxelles:'Europe/Brussels',
+ brugge:'Europe/Brussels',
+ zurich:'Europe/Zurich',
+ vienna:'Europe/Vienna',
+ wien:'Europe/Vienna'
+};
+
 function venueZone(v){
+ // ESPN sometimes returns the venue as a bare string.
+ if(typeof v==='string')v={name:v};
  if(!v||typeof v!=='object')return null;
 
  for(const z of [
   v.timezone,
   v.timeZone,
   v.timezone?.name,
+  v.timezone?.id,
+  v.timeZone?.name,
   v.timeZone?.id
  ]){
   if(typeof z==='string'&&z.includes('/')&&validZone(z))
    return z;
  }
 
- const city=norm(v.city||v.address?.city),
- name=norm(v.name||v.fullName),
- country=norm(v.country?.name||v.country||v.address?.country);
+ const city=norm(v.city||v.address?.city||''),
+ name=norm(v.name||v.fullName||v.shortName||v.displayName||v.stadium||''),
+ country=norm(v.country?.name||v.country||v.address?.country||''),
+ combined=city+name;
 
- if(/laspalmas|tenerife|grancanaria|canary|santacruzdetenerife/.test(city+name))
+ if(/laspalmas|tenerife|grancanaria|canary|santacruzdetenerife/.test(combined))
   return 'Atlantic/Canary';
 
- if(/azores|pontadelgada/.test(city+name))
+ if(/azores|pontadelgada/.test(combined))
   return 'Atlantic/Azores';
 
- if(/madeira|funchal/.test(city+name))
+ if(/madeira|funchal/.test(combined))
   return 'Atlantic/Madeira';
+
+ // Stadium names, keyed by name fragment, not by team: a stadium in
+ // Valencia is Europe/Madrid wherever the visiting team comes from.
+ for(const [frag,zone] of Object.entries(STADIUM_ZONES)){
+  if(combined.includes(frag))return zone;
+ }
+
+ // City alone, without a country field, is enough when the city is known.
+ if(CITY_ZONES[city])return CITY_ZONES[city];
 
  if(['spain','esp'].includes(country)&&city)
   return 'Europe/Madrid';
@@ -325,10 +488,10 @@ function venueZone(v){
  if(COUNTRY[country]&&city)
   return COUNTRY[country];
 
- if(/barcelona|campnou|montjuic|madrid|bernabeu/.test(city+name))
+ if(/barcelona|campnou|montjuic|madrid|bernabeu/.test(combined))
   return 'Europe/Madrid';
 
- if(/paris|parcdesprinces|stadefrance|saintdenis|toulouse/.test(city+name))
+ if(/paris|parcdesprinces|stadefrance|saintdenis|toulouse/.test(combined))
   return 'Europe/Paris';
 
  return null;
@@ -341,6 +504,21 @@ function extractVenue(j){
  return venueZone(stad)||venueZone(j.general?.venue)||venueZone(j.general?.stadium);
 }
 
+// Confirmed venues ESPN does not (yet) return. Keyed by ESPN event id
+// (m.raw) AND kickoff time, so an id can never apply it to another
+// match. This is a per-match fact, not a guess from the home team's
+// nationality: Spain's home games are not all in Madrid.
+// 401936104: Spain vs France, 2027-03-25 19:45Z, UEFA Nations League QF
+// 1st leg, Estadio de Mestalla, Valencia, 20:45 local (RFEF / UEFA).
+// Checked 2026-12-04: ESPN's schedule and summary JSON for this event
+// contain no venue field at all (gameInfo is {}), which is why it
+// showed VENUE TIME Unavailable. The 2nd leg (401936101, 2027-03-28,
+// France home) has no confirmed venue in the material given, so it is
+// deliberately NOT listed here and stays Unavailable rather than guessed.
+const KNOWN_VENUES={
+ '401936104':{zone:'Europe/Madrid',time:'2027-03-25T19:45:00Z'}
+};
+
 async function ensureZone(ctx,m,now){
  if(m.zone&&validZone(m.zone))return m;
 
@@ -349,6 +527,13 @@ async function ensureZone(ctx,m,now){
 
  if(old&&now-old.at<7*864e5&&validZone(old.zone))
   return {...m,zone:old.zone};
+
+ const known=KNOWN_VENUES[m.raw];
+
+ if(known&&validZone(known.zone)&&m.time===Date.parse(known.time)){
+  save(ctx,key,{zone:known.zone,at:now});
+  return {...m,zone:known.zone};
+ }
 
  try{
   let z=null;
@@ -359,7 +544,7 @@ async function ensureZone(ctx,m,now){
     'https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event='+m.raw
    );
 
-   z=venueZone(j.gameInfo?.venue)||venueZone(j.header?.competitions?.[0]?.venue);
+   z=venueZone(j.gameInfo?.venue)||venueZone(j.header?.venue)||venueZone(j.header?.competitions?.[0]?.venue)||venueZone(j.venue);
   }
 
   if(z&&validZone(z)){
@@ -717,6 +902,21 @@ function nextWidget(root,k,m,local,my,f,logos,note,opts,both){
  };
 }
 
+// Calendar legend (ALL mode only): coloured short dash + team abbreviation.
+// The dash carries the team colour, the text uses the secondary colour;
+// themed() converts both for light/dark, so no theme-specific code here.
+function teamLegend(small){
+ return row(
+  Object.keys(TEAMS).map(t=>
+   col([
+    row([
+     {type:'stack',width:small?6:10,height:small?2:3,backgroundColor:TEAMS[t].color,borderRadius:2,children:[]},
+     tx(t,small?7:9,M,'semibold')
+    ],small?1:3)
+   ],0,{flex:1,alignItems:'center'})
+  ),small?1:4);
+}
+
 // MATCH CALENDAR
 
 function monthFor(now,my,raw){
@@ -943,16 +1143,13 @@ function calendarWidget(root,k,all,local,my,f,month,now,note,logos={}){
    ...rows,
 
    ...(large?[
-    ...(k==='ALL'?[
-     row(
-      Object.keys(TEAMS).map(t=>
-       cell([tx(t,9,TEAMS[t].color,'bold')])
-      ),2
-     )
-    ]:[]),
     sp(2),
     ...tail
    ]:[]),
+
+   // Team legend, ALL mode only, at the bottom. This replaces the old
+   // large-calendar row of coloured abbreviations, so it is not shown twice.
+   ...(k==='ALL'?[teamLegend(small)]:[]),
 
    sp(),
 
